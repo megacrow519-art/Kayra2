@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#091326">
+<title>ATMOS | Hava Durumu</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:18px;
+  background:radial-gradient(circle at top,#244b78,#091326 65%);
+  color:#fff;font-family:system-ui,-apple-system,Arial,sans-serif;
+}
+.container{max-width:960px;margin:auto}
+h1{font-size:30px;margin:0}
+.card{
+  background:#ffffff12;
+  border:1px solid #ffffff22;
+  border-radius:20px;
+  padding:20px;margin:12px 0;
+  backdrop-filter:blur(8px);
+}
+.search-row{display:flex;gap:10px;flex-wrap:wrap}
+input,button{
+  padding:12px 14px;border-radius:12px;
+  border:0;font-size:14px;
+}
+input{flex:1;min-width:200px;background:#ffffff20;color:#fff;outline:none}
+input::placeholder{color:#cfe0f5}
+button{background:#83c7ff;color:#091326;font-weight:700;cursor:pointer}
+button.secondary{background:#ffffff22;color:#fff}
+button.active{background:#83c7ff;color:#091326}
+.temp{font-size:84px;font-weight:700;line-height:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.metric{background:#ffffff12;padding:15px;border-radius:15px;border:1px solid #ffffff1a}
+.muted{color:#b6c6df;font-size:13px}
+.hourly{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
+.hour{min-width:86px;text-align:center;background:#ffffff12;padding:12px;border-radius:14px;flex-shrink:0}
+.day{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid #ffffff20}
+.day:last-child{border-bottom:0}
+.radar-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.badge{display:inline-block;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#ffffff20}
+.badge.nowcast{background:#ffb84d33;color:#ffd28a}
+.badge.snow{background:#7ad7ff33;color:#dff6ff;border:1px solid #9be4ff66}
+#windyFrame{width:100%;height:460px;border:0;border-radius:16px;background:#071020}
+.radar-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px}
+.radar-footer a{color:#83c7ff;text-decoration:none}
+@media(max-width:520px){.temp{font-size:64px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>☀️ ATMOS</h1>
+  <p class="muted">Gelişmiş hava durumu platformu</p>
+
+  <div class="card search-row">
+    <input id="city" placeholder="Şehir veya ilçe ara (örn. Yunusemre, Manisa, Erzurum)..." onkeydown="if(event.key==='Enter')searchCity()">
+    <button onclick="searchCity()">ARA</button>
+    <button class="secondary" onclick="useLocation()">📍 Konumum</button>
+  </div>
+
+  <div class="card">
+    <h2 id="place">Yunusemre / Manisa, Türkiye</h2>
+    <div class="temp" id="temp">--°</div>
+    <h2 id="condition">Yükleniyor...</h2>
+    <p id="feels">Hissedilen: --°</p>
+    <p id="highlow">En yüksek --° / En düşük --°</p>
+  </div>
+
+  <div class="grid">
+    <div class="metric">💧 Nem<h2 id="humidity">--%</h2></div>
+    <div class="metric">💨 Rüzgâr<h2 id="wind">-- km/sa</h2></div>
+    <div class="metric">☀️ UV<h2 id="uv">--</h2></div>
+    <div class="metric">🌧️ Yağış<h2 id="rain">--%</h2></div>
+    <div class="metric">🌡️ Basınç<h2 id="pressure">-- hPa</h2></div>
+    <div class="metric">💨 Rüzgâr hamlesi<h2 id="gust">-- km/sa</h2></div>
+  </div>
+
+  <div class="card">
+    <h2>🕒 Saatlik tahmin</h2>
+    <div class="hourly" id="hourly"></div>
+  </div>
+
+  <div class="card">
+    <h2>📅 7 günlük tahmin</h2>
+    <div id="days"></div>
+  </div>
+
+  <div class="card">
+    <h2>🌅 Güneş</h2>
+    <p>Doğuş: <b id="sunrise">--</b></p>
+    <p>Batış: <b id="sunset">--</b></p>
+  </div>
+
+  <div class="card">
+    <h2>🌍 Canlı Radar, Yağış, Kar &amp; Rüzgâr (Windy)</h2>
+
+    <div class="radar-bar">
+      <button id="btn-radar" class="active" onclick="setOverlay('radar')">Radar</button>
+      <button id="btn-rain" class="secondary" onclick="setOverlay('rain')">Yağış</button>
+      <button id="btn-snowAccu" class="secondary" onclick="setOverlay('snowAccu')">❄️ Kar Birikimi</button>
+      <button id="btn-wind" class="secondary" onclick="setOverlay('wind')">💨 Rüzgâr</button>
+      <span class="badge" id="snowBadge">Yağış tipi kontrol ediliyor...</span>
+    </div>
+
+    <iframe
+      id="windyFrame"
+      src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km/h&zoom=7&overlay=radar&product=ecmwf&level=surface&lat=38.619&lon=27.429"
+      loading="lazy"
+      allowfullscreen></iframe>
+
+    <div class="radar-footer">
+      <span class="muted" id="radarCoords">Koordinat: 38.619, 27.429</span>
+      <span class="muted">Harita: <a href="https://www.windy.com/" target="_blank" rel="noopener">Windy.com</a></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const saved = JSON.parse(localStorage.getItem("atmos_place") || "null");
+let lat = saved?.lat ?? 38.619;
+let lon = saved?.lon ?? 27.429;
+let currentOverlay = "radar";
+
+const codes = {
+  0:["Açık","☀️"],1:["Az bulutlu","🌤️"],2:["Parçalı bulutlu","⛅"],3:["Kapalı","☁️"],
+  45:["Sisli","🌫️"],48:["Kırağılı sis","🌫️"],
+  51:["Hafif çisenti","🌦️"],53:["Çisenti","🌦️"],55:["Yoğun çisenti","🌧️"],
+  61:["Hafif yağmur","🌦️"],63:["Yağmur","🌧️"],65:["Kuvvetli yağmur","🌧️"],
+  71:["Hafif kar","🌨️"],73:["Kar","❄️"],75:["Yoğun kar","❄️"],77:["Kar taneleri","❄️"],
+  80:["Sağanak","🌦️"],81:["Sağanak","🌧️"],82:["Kuvvetli sağanak","⛈️"],
+  85:["Kar sağanağı","🌨️"],86:["Yoğun kar","❄️"],
+  95:["Fırtına","⛈️"],96:["Dolu ihtimalli fırtına","⛈️"],99:["Kuvvetli fırtına","⛈️"]
+};
+
+function updateWindyEmbed(){
+  const zoom = 7;
+  const src = `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km/h&zoom=${zoom}&overlay=${encodeURIComponent(currentOverlay)}&product=ecmwf&level=surface&lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`;
+  if($("windyFrame").src !== src){
+    $("windyFrame").src = src;
+  }
+  $("radarCoords").textContent = `Koordinat: ${lat.toFixed(3)}, ${lon.toFixed(3)} · Katman: ${currentOverlay}`;
+}
+
+function setOverlay(overlay){
+  currentOverlay = overlay;
+  ["radar","rain","snowAccu","wind"].forEach(id => {
+    const btn = $("btn-" + id);
+    btn.className = id === overlay ? "active" : "secondary";
+  });
+  updateWindyEmbed();
+}
+
+function updateSnowBadge(tempC, weatherCode, rainProb){
+  const badge = $("snowBadge");
+  const snowCodes = [71, 73, 75, 77, 85, 86];
+  if(snowCodes.includes(weatherCode) || (tempC <= 1 && rainProb >= 30)){
+    badge.textContent = "❄️ Kar ihtimali yüksek";
+    badge.className = "badge snow";
+  }else if(tempC <= 4 && rainProb >= 30){
+    badge.textContent = "🌨️ Karla karışık / soğuk yağış";
+    badge.className = "badge nowcast";
+  }else{
+    badge.textContent = "🌧️ Kar beklenmiyor";
+    badge.className = "badge";
+  }
+}
+
+async function weather(){
+  try{
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,pressure_msl&hourly=temperature_2m,precipitation_probability,weather_code,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max&timezone=auto&forecast_days=7`;
+    const r = await fetch(url);
+    if(!r.ok) throw new Error("Veri alınamadı");
+    const d = await r.json(), c = d.current, day = d.daily;
+    const desc = codes[c.weather_code] || ["Değişken","🌡️"];
+
+    $("temp").textContent = Math.round(c.temperature_2m) + "°";
+    $("condition").textContent = desc[1] + " " + desc[0];
+    $("feels").textContent = "Hissedilen: " + Math.round(c.apparent_temperature) + "°";
+    $("humidity").textContent = c.relative_humidity_2m + "%";
+    $("wind").textContent = Math.round(c.wind_speed_10m) + " km/sa";
+    $("pressure").textContent = Math.round(c.pressure_msl) + " hPa";
+    $("gust").textContent = Math.round(c.wind_gusts_10m) + " km/sa";
+    $("highlow").textContent = `En yüksek ${Math.round(day.temperature_2m_max[0])}° / En düşük ${Math.round(day.temperature_2m_min[0])}°`;
+    $("sunrise").textContent = day.sunrise[0].slice(11,16);
+    $("sunset").textContent = day.sunset[0].slice(11,16);
+
+    let i = d.hourly.time.findIndex(t => t >= c.time);
+    if(i < 0) i = 0;
+
+    const rainProb = d.hourly.precipitation_probability[i] ?? 0;
+    $("uv").textContent = d.hourly.uv_index[i] ?? "--";
+    $("rain").textContent = rainProb + "%";
+
+    updateSnowBadge(c.temperature_2m, c.weather_code, rainProb);
+
+    $("hourly").innerHTML = "";
+    for(let x = i; x < i + 24 && x < d.hourly.time.length; x++){
+      const hCode = codes[d.hourly.weather_code[x]]?.[1] || "🌡️";
+      const h = document.createElement("div");
+      h.className = "hour";
+      h.innerHTML = `<p class="muted">${d.hourly.time[x].slice(11,16)}</p><div>${hCode}</div><b>${Math.round(d.hourly.temperature_2m[x])}°</b><p class="muted">${d.hourly.precipitation_probability[x] ?? 0}%</p>`;
+      $("hourly").append(h);
+    }
+
+    $("days").innerHTML = "";
+    const names = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+    day.time.forEach((t, x) => {
+      const el = document.createElement("div");
+      el.className = "day";
+      const date = new Date(t + "T12:00:00");
+      const icon = codes[day.weather_code[x]]?.[1] || "🌡️";
+      el.innerHTML = `<span>${x === 0 ? "Bugün" : names[date.getDay()]}</span><span>${icon}</span><b>${Math.round(day.temperature_2m_max[x])}° / ${Math.round(day.temperature_2m_min[x])}°</b>`;
+      $("days").append(el);
+    });
+  }catch(e){
+    $("condition").textContent = "Hava verisi alınamadı";
+    $("snowBadge").textContent = "Kar durumu alınamadı";
+  }
+}
+
+async function searchCity(){
+  const name = $("city").value.trim();
+  if(!name) return;
+  try{
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(name) + "&count=1&language=tr&format=json");
+    const d = await r.json();
+    if(!d.results?.length){ alert("Şehir bulunamadı"); return; }
+    const res = d.results[0];
+    lat = res.latitude; lon = res.longitude;
+    const label = `${res.name}${res.admin1 ? ", " + res.admin1 : ""}, ${res.country || ""}`;
+    $("place").textContent = label;
+    localStorage.setItem("atmos_place", JSON.stringify({lat, lon, label}));
+    updateWindyEmbed();
+    weather();
+  }catch(e){
+    alert("Şehir aranamadı");
+  }
+}
+
+function useLocation(){
+  if(!navigator.geolocation){ alert("Tarayıcı konum desteklemiyor"); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    lat = pos.coords.latitude;
+    lon = pos.coords.longitude;
+    $("place").textContent = "Mevcut Konum";
+    localStorage.setItem("atmos_place", JSON.stringify({lat, lon, label: "Mevcut Konum"}));
+    updateWindyEmbed();
+    weather();
+  }, () => alert("Konum izni verilmedi"));
+}
+
+if(saved?.label) $("place").textContent = saved.label;
+updateWindyEmbed();
+weather();
+setInterval(weather, 900000);
+</script>
+</body>
+</html>
